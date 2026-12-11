@@ -1,0 +1,393 @@
+USE dulce_araucania;
+
+-- Ejercicio 1: Convertir texto a número
+SELECT
+  insumo,
+  CAST(cantidad_txt AS SIGNED) AS cantidad,
+  CAST(precio_txt AS DECIMAL(10, 2)) AS precio
+FROM t_insumo_importado;
+
+-- Ejercicio 2: Operar con datos almacenados como texto
+SELECT
+  insumo,
+  proveedor,
+  CAST(cantidad_txt AS SIGNED) * CAST(precio_txt AS DECIMAL(10, 2)) AS costo_total
+FROM t_insumo_importado
+ORDER BY costo_total DESC;
+
+-- Ejercicio 3: Ordenamiento numérico de un texto
+-- Primero se observa cómo ordena como texto ('100' queda antes que '12' por orden lexicográfico):
+SELECT insumo, cantidad_txt
+FROM t_insumo_importado
+ORDER BY cantidad_txt;
+
+-- Consulta corregida ordenando numéricamente de menor a mayor:
+SELECT
+  insumo,
+  CAST(cantidad_txt AS SIGNED) AS cantidad
+FROM t_insumo_importado
+ORDER BY CAST(cantidad_txt AS SIGNED);
+
+-- Ejercicio 4: Comparaciones con CAST en WHERE
+SELECT
+  codigo_txt,
+  insumo,
+  CAST(precio_txt AS DECIMAL(10, 2)) AS precio
+FROM t_insumo_importado
+WHERE CAST(precio_txt AS DECIMAL(10, 2)) > 10000;
+
+-- Ejercicio 5: Separar fecha y hora
+SELECT
+  insumo,
+  CAST(fecha_recepcion_txt AS DATE) AS fecha,
+  CAST(fecha_recepcion_txt AS TIME) AS hora
+FROM t_insumo_importado;
+
+-- Ejercicio 6: Filtrar por rango de fechas
+SELECT
+  insumo,
+  proveedor,
+  CAST(fecha_recepcion_txt AS DATE) AS fecha_recepcion
+FROM t_insumo_importado
+WHERE CAST(fecha_recepcion_txt AS DATE) BETWEEN '2026-09-01' AND '2026-10-31'
+ORDER BY CAST(fecha_recepcion_txt AS DATE);
+
+-- Ejercicio 7: Números negativos y decimales
+SELECT
+  insumo,
+  lote_txt,
+  CAST(temperatura_txt AS DECIMAL(4, 1)) AS temperatura
+FROM t_insumo_importado
+WHERE CAST(temperatura_txt AS DECIMAL(4, 1)) < 0;
+
+-- Ejercicio 8: Diferencia entre fechas almacenadas como texto
+SELECT
+  insumo,
+  CAST(fecha_recepcion_txt AS DATE) AS recepcion,
+  CAST(vencimiento_txt AS DATE) AS vencimiento,
+  DATEDIFF(CAST(vencimiento_txt AS DATE), CAST(fecha_recepcion_txt AS DATE)) AS dias_vida_util
+FROM t_insumo_importado
+ORDER BY dias_vida_util;
+
+-- Ejercicio 9: Quitar ceros a la izquierda con UNSIGNED
+SELECT
+  CAST(codigo_txt AS UNSIGNED) AS codigo,
+  insumo,
+  CAST(lote_txt AS UNSIGNED) AS lote
+FROM t_insumo_importado
+ORDER BY CAST(lote_txt AS UNSIGNED);
+
+-- Ejercicio 10: Convertir número a texto
+SELECT
+  CONCAT(codigo, ' | ', nombre, ' | $', CAST(precio AS CHAR)) AS etiqueta
+FROM t_producto
+WHERE categoria = 'Kuchenes';
+
+-- Ejercicio 11: SIGNED frente a UNSIGNED
+-- Al restar dos valores donde interviene UNSIGNED sin convertir a SIGNED, puede ocurrir
+-- 'BIGINT UNSIGNED value is out of range' si el resultado es negativo.
+SELECT
+  nombre,
+  stock,
+  stock_minimo,
+  stock - CAST(stock_minimo AS SIGNED) AS diferencia
+FROM t_producto;
+
+-- Ejercicio 12: Reporte integrador de conversión
+SELECT
+  CAST(codigo_transaccion AS CHAR) AS codigo,
+  cliente,
+  DATE_FORMAT(fecha_pedido, '%d/%m/%Y') AS fecha,
+  CAST(fecha_pedido AS TIME) AS hora,
+  CONCAT('$', CAST(total AS CHAR)) AS total
+FROM t_pedido
+WHERE CAST(fecha_pedido AS DATE) BETWEEN '2026-11-01' AND '2026-11-30'
+ORDER BY fecha_pedido;
+```[cite: 56, 57, 62, 63, 64, 65, 66]
+
+---
+
+## 2. Expresiones condicionales (`Expresiones_Guia.sql`)
+
+```sql
+USE dulce_araucania;
+
+-- Ejercicio 1: IF con un valor lógico
+SELECT
+  nombre,
+  categoria,
+  IF(sin_gluten = TRUE, 'Apto celíacos', 'Contiene gluten') AS apto_celiacos
+FROM t_producto;
+
+-- Ejercicio 2: IF comparando dos columnas
+SELECT
+  nombre,
+  stock,
+  stock_minimo,
+  IF(stock < stock_minimo, 'Reponer', 'Stock suficiente') AS estado
+FROM t_producto
+ORDER BY estado;
+
+-- Ejercicio 3: CASE simple
+SELECT
+  nombre,
+  categoria,
+  CASE categoria
+    WHEN 'Tortas' THEN 'Vitrina refrigerada'
+    WHEN 'Kuchenes' THEN 'Vitrina refrigerada'
+    WHEN 'Galletas' THEN 'Mesón'
+    WHEN 'Panes' THEN 'Canasto'
+    ELSE 'Barra de bebidas'
+  END AS ubicacion
+FROM t_producto;
+
+-- Ejercicio 4: CASE simple dentro de un cálculo
+SELECT
+  id,
+  medio_pago,
+  total,
+  CASE medio_pago
+    WHEN 'Crédito' THEN 2.95
+    WHEN 'Débito' THEN 1.49
+    WHEN 'Transferencia' THEN 0.50
+    ELSE 0
+  END AS porcentaje,
+  ROUND(
+    total * (
+      CASE medio_pago
+        WHEN 'Crédito' THEN 2.95
+        WHEN 'Débito' THEN 1.49
+        WHEN 'Transferencia' THEN 0.50
+        ELSE 0
+      END / 100
+    )
+  ) AS comision
+FROM t_pedido
+WHERE estado <> 'Anulado';
+
+-- Ejercicio 5: CASE buscado por rangos
+SELECT
+  nombre,
+  precio,
+  CASE
+    WHEN precio < 3000 THEN 'Económico'
+    WHEN precio BETWEEN 3000 AND 12000 THEN 'Intermedio'
+    WHEN precio > 12000 THEN 'Premium'
+  END AS segmento
+FROM t_producto
+ORDER BY precio DESC;
+
+-- Ejercicio 6: CASE buscado con cálculo de fechas
+SELECT
+  nombre,
+  apellido,
+  fecha_ingreso,
+  FLOOR(DATEDIFF('2026-11-30', fecha_ingreso) / 365) AS anios,
+  CASE
+    WHEN FLOOR(DATEDIFF('2026-11-30', fecha_ingreso) / 365) < 2 THEN 'Junior'
+    WHEN FLOOR(DATEDIFF('2026-11-30', fecha_ingreso) / 365) BETWEEN 2 AND 5 THEN 'Semi Senior'
+    ELSE 'Senior'
+  END AS nivel
+FROM t_empleado;
+
+-- Ejercicio 7: IFNULL
+-- Si se ejecuta SELECT nombre, sueldo + bono FROM t_empleado;, quienes tienen bono NULL
+-- devuelven NULL en la suma porque cualquier operación aritmética con NULL resulta en NULL.
+SELECT
+  nombre,
+  apellido,
+  sueldo,
+  IFNULL(bono, 0) AS bono,
+  sueldo + IFNULL(bono, 0) AS total_pagar
+FROM t_empleado;
+
+-- Ejercicio 8: COALESCE
+SELECT
+  nombre,
+  comuna,
+  COALESCE(email, celular, telefono_fijo, 'Sin contacto') AS contacto
+FROM t_cliente;
+
+-- Ejercicio 9: NULLIF para evitar la división por cero
+SELECT
+  nombre,
+  precio,
+  peso_gramos,
+  IFNULL(ROUND(precio / NULLIF(peso_gramos, 0) * 100), 'No aplica') AS precio_100g
+FROM t_producto;
+
+-- Ejercicio 10: NULLIF combinado con IFNULL
+SELECT
+  id,
+  cliente,
+  descuento,
+  IFNULL(NULLIF(descuento, 0), 'Sin descuento') AS descuento_aplicado
+FROM t_pedido;
+
+-- Ejercicio 11: CASE con valores NULL
+SELECT
+  id,
+  cliente,
+  fecha_pedido,
+  fecha_entrega,
+  CASE
+    WHEN estado = 'Anulado' THEN 'Anulado'
+    WHEN fecha_entrega IS NULL THEN 'Por entregar'
+    WHEN DATEDIFF(fecha_entrega, fecha_pedido) = 0 THEN 'Mismo día'
+    WHEN DATEDIFF(fecha_entrega, fecha_pedido) <= 2 THEN 'Rápida'
+    ELSE 'Programada'
+  END AS tipo_entrega
+FROM t_pedido;
+
+-- Ejercicio 12: Integrador de expresiones condicionales
+SELECT
+  id,
+  cliente,
+  estado,
+  total,
+  IF(
+    estado = 'Anulado',
+    0,
+    ROUND(total * (1 - IFNULL(descuento, 0) / 100))
+  ) AS monto_final
+FROM t_pedido
+ORDER BY
+  CASE estado
+    WHEN 'Pendiente' THEN 1
+    WHEN 'Entregado' THEN 2
+    ELSE 3
+  END,
+  monto_final DESC;
+```[cite: 58, 59, 66, 67, 68, 69, 70, 71]
+
+---
+
+## 3. Funciones de grupo, `GROUP BY` y `HAVING` (`Agrupamiento_Guia.sql`)
+
+```sql
+USE dulce_araucania;
+
+-- Ejercicio 1: COUNT por grupo
+SELECT
+  categoria,
+  COUNT(*) AS cantidad_productos
+FROM t_producto
+GROUP BY categoria;
+
+-- Ejercicio 2: SUM y AVG por grupo
+SELECT
+  categoria,
+  SUM(stock) AS stock_total,
+  ROUND(AVG(precio)) AS precio_promedio
+FROM t_producto
+GROUP BY categoria
+ORDER BY precio_promedio DESC;
+
+-- Ejercicio 3: COUNT(*) frente a COUNT(columna)
+SELECT
+  sucursal,
+  COUNT(*) AS empleados,
+  COUNT(bono) AS con_bono,
+  SUM(sueldo) AS total_sueldos,
+  SUM(bono) AS total_bonos
+FROM t_empleado
+WHERE activo = TRUE
+GROUP BY sucursal;
+
+-- Ejercicio 4: MIN, MAX y AVG
+SELECT
+  cargo,
+  MIN(sueldo) AS sueldo_minimo,
+  MAX(sueldo) AS sueldo_maximo,
+  ROUND(AVG(sueldo)) AS sueldo_promedio
+FROM t_empleado
+GROUP BY cargo
+ORDER BY sueldo_promedio DESC;
+
+-- Ejercicio 5: Agregación sobre una expresión
+SELECT
+  producto,
+  SUM(cantidad) AS unidades,
+  SUM(cantidad * precio_unitario) AS ingreso
+FROM t_venta
+GROUP BY producto
+ORDER BY ingreso DESC;
+
+-- Ejercicio 6: WHERE antes de agrupar
+SELECT
+  sucursal,
+  SUM(cantidad * precio_unitario) AS ingreso_tortas
+FROM t_venta
+WHERE categoria = 'Tortas'
+GROUP BY sucursal;
+
+-- Ejercicio 7: HAVING
+SELECT
+  producto,
+  SUM(cantidad) AS unidades
+FROM t_venta
+GROUP BY producto
+HAVING SUM(cantidad) > 10
+ORDER BY unidades DESC;
+
+-- Ejercicio 8: WHERE y HAVING en la misma consulta
+SELECT
+  medio_pago,
+  COUNT(*) AS pedidos,
+  SUM(total) AS monto_total
+FROM t_pedido
+WHERE estado <> 'Anulado'
+GROUP BY medio_pago
+HAVING SUM(total) > 200000;
+
+-- Ejercicio 9: MIN y MAX con fechas
+SELECT
+  cliente,
+  COUNT(*) AS pedidos,
+  MIN(fecha_pedido) AS primer_pedido,
+  MAX(fecha_pedido) AS ultimo_pedido
+FROM t_pedido
+GROUP BY cliente
+HAVING COUNT(*) >= 3;
+
+-- Ejercicio 10: Agrupar por varias columnas
+SELECT
+  sucursal,
+  categoria,
+  COUNT(*) AS ventas,
+  SUM(cantidad) AS unidades
+FROM t_venta
+GROUP BY sucursal, categoria
+ORDER BY sucursal, unidades DESC;
+
+-- Ejercicio 11: Agrupar por año y mes
+SELECT
+  YEAR(fecha) AS anio,
+  MONTH(fecha) AS mes,
+  SUM(cantidad * precio_unitario) AS ingreso
+FROM t_venta
+GROUP BY YEAR(fecha), MONTH(fecha)
+HAVING SUM(cantidad * precio_unitario) > 100000
+ORDER BY anio, mes;
+
+-- Ejercicio 12: Integrador: funciones de grupo con expresiones condicionales
+SELECT
+  sucursal,
+  COUNT(*) AS total_pedidos,
+  SUM(IF(estado = 'Entregado', 1, 0)) AS entregados,
+  SUM(CASE WHEN estado = 'Anulado' THEN 1 ELSE 0 END) AS anulados,
+  SUM(IF(estado = 'Entregado', total, 0)) AS recaudado
+FROM t_pedido
+GROUP BY sucursal
+HAVING COUNT(*) >= 8
+ORDER BY recaudado DESC;
+```[cite: 60, 61, 72, 73, 74]
+
+---
+
+### Puntos clave del avance de materia aplicados aquí
+* **`WHERE` vs. `HAVING`:** `WHERE` filtra filas antes de agrupar (por ejemplo, `WHERE categoria = 'Tortas'` o `WHERE estado <> 'Anulado'`), mientras que `HAVING` filtra grupos ya agregados (por ejemplo, `HAVING SUM(total) > 200000` o `HAVING COUNT(*) >= 8`)[cite: 26, 60, 61].
+* **Valores `NULL`:** `COUNT(*)` cuenta todas las filas del grupo, pero `COUNT(bono)` solo cuenta los registros donde `bono` no es `NULL`; en cambio, `SUM()` y `AVG()` ignoran los `NULL`[cite: 20, 72].
+* **Reutilización de alias:** Un alias creado en el `SELECT` no se puede referenciar directamente dentro de otra expresión del mismo `SELECT` (por eso en el Ejercicio 4 de expresiones se repite el `CASE` dentro del `ROUND`)[cite: 68].
+
+¿Quieres que revisemos algún ejercicio en particular o que agreguemos consultas de prueba para verificar los resultados en tu MySQL local?
